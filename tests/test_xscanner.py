@@ -308,5 +308,57 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(loaded[0].findings[0].severity, "high")
 
 
+class AiAnalysisTests(unittest.TestCase):
+    """The AI stage reads findings only; it must rank them, survive a dead endpoint,
+    and never raise."""
+
+    def _runs(self):
+        return [ToolRun("ffuf", "http://x", ["ffuf"], "ok", findings=[
+            Finding("ffuf", "http://x", "Discovered path / (200)", "info", evidence="HTTP 200"),
+            Finding("nuclei", "http://x", "SQL Injection", "critical", evidence="error-based")])]
+
+    def _fake_opener(self, captured):
+        class Resp:
+            def __init__(self, text): self._t = text
+            def read(self, _=None): return self._t
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        def opener(req, timeout=None):
+            captured["body"] = json.loads(req.data)
+            return Resp(json.dumps({"choices": [{"message": {"content": "# Report\nCritical SQLi found."}}]}).encode())
+        return opener
+
+    def test_messages_rank_critical_first_and_cap(self):
+        from xscanner.ai import build_messages
+        msgs = build_messages({"targets": ["http://x"], "profile": "web"}, self._runs(), max_findings=10)
+        self.assertEqual(msgs[0]["role"], "system")
+        payload = msgs[1]["content"]
+        self.assertLess(payload.index("SQL Injection"), payload.index("Discovered path"))  # severity-sorted
+
+    def test_analyze_returns_model_text_and_sends_findings(self):
+        from xscanner.ai import analyze
+        captured = {}
+        out = analyze({"targets": ["http://x"], "profile": "web"}, self._runs(),
+                      {"model": "fongai", "_opener": self._fake_opener(captured)})
+        self.assertIn("Critical SQLi", out)
+        self.assertEqual(captured["body"]["model"], "fongai")
+        self.assertEqual(captured["body"]["messages"][0]["role"], "system")
+
+    def test_analyze_degrades_gracefully_when_endpoint_down(self):
+        from xscanner.ai import analyze
+        def dead(req, timeout=None):
+            raise OSError("connection refused")
+        out = analyze({"targets": ["http://x"]}, self._runs(), {"_opener": dead})
+        self.assertIn("unavailable", out.lower())  # a note, not an exception
+
+    def test_max_findings_truncates(self):
+        from xscanner.ai import _condense
+        runs = [ToolRun("ffuf", "http://x", ["ffuf"], "ok", findings=[
+            Finding("ffuf", "http://x", f"p{i}", "info", evidence="HTTP 200") for i in range(50)])]
+        data = _condense(runs, max_findings=10)
+        self.assertEqual(len(data["findings"]), 10)
+        self.assertEqual(data["truncated"], 40)
+
+
 if __name__ == "__main__":
     unittest.main()

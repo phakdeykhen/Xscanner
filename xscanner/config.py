@@ -17,6 +17,18 @@ DEFAULTS: dict = {
         "allow_intrusive": False,
         "default_profile": "quick",
     },
+    # Optional AI triage of the findings (off by default). Works with a local Fong AI
+    # server, Ollama (http://localhost:11434/v1), or the OpenAI API. The model only
+    # reads findings already collected from in-scope targets; it runs no tools.
+    "ai": {
+        "enabled": False,
+        "base_url": "http://localhost:11434/v1",
+        "model": "fongai",
+        "api_key_env": "",      # name of an env var holding an API key, if the endpoint needs one
+        "max_findings": 200,
+        "temperature": 0.2,
+        "timeout": 120,
+    },
     "profiles": {
         "quick": ["nmap", "nuclei", "ffuf"],
         "network": ["nmap", "masscan"],

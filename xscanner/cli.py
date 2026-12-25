@@ -55,8 +55,28 @@ def cmd_scan(args) -> int:
               + ", ".join(f"{r.tool}={r.status}" for r in bad))
     print(f"Report:  {result.outdir / 'report.html'}")
     print(f"JSON:    {result.outdir / 'findings.json'}")
+    if args.ai or cfg.get("ai", {}).get("enabled"):
+        _run_ai(cfg, {"targets": targets, "profile": args.profile}, result.runs, result.outdir)
     if args.fail_on and result.max_severity() >= SEV_RANK[args.fail_on]:
         return 1
+    return 0
+
+
+def _run_ai(cfg: dict, meta: dict, runs, outdir: Path) -> None:
+    """Hand the findings to the configured model and save its report."""
+    from . import ai
+    print("\n[>] ai         analyzing findings ...")
+    report = ai.analyze(meta, runs, cfg.get("ai", {}))
+    path = Path(outdir) / "ai_report.md"
+    path.write_text(report)
+    print(f"AI report: {path}")
+
+
+def cmd_ai(args) -> int:
+    cfg = load_config(_config_path(args.config))
+    outdir = Path(args.results)
+    meta, runs = load_runs(outdir)
+    _run_ai(cfg, meta, runs, outdir)
     return 0
 
 
@@ -137,6 +157,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("-w", "--workers", type=int, help="tools to run in parallel")
     s.add_argument("--scope", action="append", help="extra authorized scope entry (repeatable)")
     s.add_argument("--intrusive", action="store_true", help="allow intrusive tools such as sqlmap")
+    s.add_argument("--ai", action="store_true", help="after the scan, have the AI model triage the findings")
     s.add_argument("--dry-run", action="store_true", help="print the commands without running them")
     s.add_argument("--fail-on", choices=SEVERITIES, help="exit 1 if a finding reaches this severity (CI)")
     s.set_defaults(func=cmd_scan)
@@ -151,6 +172,11 @@ def build_parser() -> argparse.ArgumentParser:
     r = sub.add_parser("report", help="rebuild report.html from a results folder")
     r.add_argument("results")
     r.set_defaults(func=cmd_report)
+
+    a = sub.add_parser("ai", help="AI-triage the findings in a results folder (writes ai_report.md)")
+    a.add_argument("results")
+    a.add_argument("-c", "--config")
+    a.set_defaults(func=cmd_ai)
 
     i = sub.add_parser("init", help="write a starter xscanner.toml")
     i.add_argument("path", nargs="?", default="xscanner.toml")

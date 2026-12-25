@@ -17,6 +17,14 @@ max_workers = 4          # tools run in parallel per phase
 allow_intrusive = false  # sqlmap only runs when true or with --intrusive
 default_profile = "quick"
 
+[ai]
+# Optional AI triage of findings (off by default). Point at your Fong AI server,
+# Ollama (http://localhost:11434/v1), or the OpenAI API. Enable with: xscanner scan ... --ai
+enabled = false
+base_url = "http://localhost:11434/v1"
+model = "fongai"
+api_key_env = ""   # name of an env var holding an API key, if the endpoint needs one
+
 [profiles]
 quick     = ["nmap", "nuclei", "ffuf"]
 network   = ["nmap", "masscan"]
