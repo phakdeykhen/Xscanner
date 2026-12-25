@@ -1,0 +1,14 @@
+
+# Xscanner security scanner (/opt/xscanner), web UI on 127.0.0.1:8095
+xscanner.servicelogi.com {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy 127.0.0.1:8095
+}
+
+www.xscanner.servicelogi.com {
+	redir https://xscanner.servicelogi.com{uri} permanent
+}

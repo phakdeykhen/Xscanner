@@ -1,0 +1,77 @@
+# Xscanner configuration. Values left out fall back to built-in defaults.
+
+[scope]
+# REQUIRED. Xscanner refuses any target not covered here.
+# Only list systems your organization owns or has written permission to test.
+# Accepts IPs, CIDR ranges, hostnames and wildcards.
+allow = [
+  "127.0.0.1",
+  # "10.10.0.0/24",
+  # "app.example.com",
+  # "*.staging.example.com",
+]
+
+[general]
+output_dir = "results"
+max_workers = 4          # tools run in parallel per phase
+allow_intrusive = false  # sqlmap only runs when true or with --intrusive
+default_profile = "quick"
+
+[profiles]
+quick     = ["nmap", "nuclei", "ffuf"]
+network   = ["nmap", "masscan"]
+web       = ["nuclei", "nikto", "ffuf", "dirsearch"]
+wordpress = ["nuclei", "wpscan"]
+vuln      = ["nmap", "openvas", "nuclei"]
+full      = ["nmap", "masscan", "openvas", "nuclei", "nikto", "ffuf", "gobuster", "dirsearch", "wpscan", "sqlmap"]
+
+[tools.nmap]
+args = ["-sV", "-T4", "--top-ports", "1000"]
+# For NSE vulnerability checks:  args = ["-sV", "-T4", "--script", "vuln"]
+
+[tools.masscan]
+ports = "1-65535"
+rate = 1000
+
+[tools.nuclei]
+rate_limit = 50
+severity = ""            # e.g. "medium,high,critical"
+
+[tools.ffuf]
+wordlist = "/usr/share/dirb/wordlists/common.txt"
+# Catch-all / soft-404 filtering (also applies to gobuster and dirsearch):
+# before trusting a hit, Xscanner requests a few random non-existent paths. If
+# the server answers those the same way (SPA, soft-404, catch-all router), every
+# wordlist entry looks "found", so matching hits are dropped and one low-severity
+# "Catch-all / soft-404" finding is recorded instead. Turn it off with
+# catch_all = false. catch_all_threshold is the offline fallback used only when
+# the server could not be probed (how many identical 2xx hits count as a catch-all).
+catch_all = true
+catch_all_threshold = 8
+
+[tools.gobuster]
+wordlist = "/usr/share/dirb/wordlists/common.txt"
+
+[tools.dirbuster]
+wordlist = "/usr/share/dirbuster/wordlists/directory-list-2.3-small.txt"
+
+[tools.wpscan]
+enumerate = "vp,vt,u"
+# api_token is read from the WPSCAN_API_TOKEN environment variable.
+
+[tools.sqlmap]
+crawl = 2
+level = 1
+risk = 1
+
+[tools.openvas]
+# Needs a running Greenbone gvmd. Credentials: GVM_USERNAME / GVM_PASSWORD env vars.
+connection = "socket"    # or "tls"
+socket_path = "/run/gvmd/gvmd.sock"
+host = "127.0.0.1"
+port = 9390
+timeout = 14400
+
+# Any tool accepts extra_args and timeout (seconds), e.g.:
+# [tools.nikto]
+# extra_args = ["-Tuning", "123b"]

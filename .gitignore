@@ -1,0 +1,7 @@
+results/
+__pycache__/
+*.egg-info/
+build/
+results-demo/
+.DS_Store
+.claude/settings.local.json

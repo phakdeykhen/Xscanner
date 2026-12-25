@@ -1,0 +1,53 @@
+# Xscanner on 35.187.239.210: gentle settings because the targets are live systems.
+
+[scope]
+# Only these can be scanned. Add more only if you own them or have written permission.
+allow = [
+  "35.187.239.210",
+  "127.0.0.1",          # the apps published on this server (8081-8090, 3100, 4100 ...)
+  "servicelogi.com",
+  "*.servicelogi.com",
+]
+
+[general]
+max_workers = 2          # tools in parallel inside one scan
+allow_intrusive = false  # sqlmap only when "Allow intrusive" is ticked
+default_profile = "quick"
+
+[profiles]
+quick     = ["nmap", "nuclei", "ffuf"]
+network   = ["nmap", "masscan"]
+web       = ["nuclei", "nikto", "ffuf", "dirsearch"]
+api       = ["nuclei", "ffuf", "dirsearch"]
+owasp     = ["nuclei", "nikto", "sqlmap"]
+secrets   = ["nuclei", "ffuf"]
+database  = ["nmap", "nuclei"]
+wordpress = ["nuclei", "wpscan"]
+vuln      = ["nmap", "nuclei"]   # OpenVAS is not installed on this server
+full      = ["nmap", "nuclei", "nikto", "ffuf", "gobuster", "dirsearch", "wpscan", "sqlmap"]
+
+[tools.nmap]
+args = ["-sV", "-T3", "--top-ports", "1000"]
+
+[tools.masscan]
+rate = 300
+
+[tools.nuclei]
+rate_limit = 15   # requests/second; POS saturated 2 CPUs at ~20-30 req/s
+protocols = "http"
+exclude_tags = "dos,fuzz,intrusive"
+
+[tools.ffuf]
+threads = 3
+rate = 15
+
+[tools.gobuster]
+threads = 5
+
+[tools.dirsearch]
+extra_args = ["-t", "5"]
+
+[tools.sqlmap]
+crawl = 1
+level = 1
+risk = 1

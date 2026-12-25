@@ -1,0 +1,7 @@
+results/
+results-demo/
+data/
+deploy/
+tests/
+**/__pycache__
+**/.DS_Store

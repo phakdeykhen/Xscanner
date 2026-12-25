@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xscanner"
+version = "0.1.0"
+description = "Unified security scanning platform wrapping nmap, masscan, OpenVAS, nuclei, nikto, wpscan, sqlmap, ffuf, gobuster, dirsearch and DirBuster"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+xscanner = "xscanner.cli:main"
+
+[tool.setuptools]
+packages = ["xscanner", "xscanner.tools"]
+
+[tool.setuptools.package-data]
+xscanner = ["xscanner.sample.toml", "wordlists/*.txt"]

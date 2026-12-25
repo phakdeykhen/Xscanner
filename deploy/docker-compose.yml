@@ -1,0 +1,38 @@
+# Xscanner on the shared server. Isolated project: own folder, own port, capped resources.
+name: xscanner
+services:
+  xscanner:
+    build: ./src
+    image: xscanner:local
+    command: ["web"]
+    restart: unless-stopped
+    # host network: listen on 127.0.0.1:8095 only (Caddy serves xscanner.servicelogi.com),
+    # and scans of 127.0.0.1 reach the apps published on this host.
+    network_mode: host
+    env_file: .env
+    environment:
+      XSCANNER_BIND: 127.0.0.1
+      XSCANNER_PORT: "8095"
+      XSCANNER_BASE_PATH: ""
+      XSCANNER_SECURE_COOKIE: "1"
+      XSCANNER_DATA: /data
+      XSCANNER_CONFIG: /config/xscanner.toml
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./xscanner.toml:/config/xscanner.toml:ro
+      - ./data:/data
+    # keep the other apps safe: at most 1 of 2 CPUs and 2 GB of 7.7 GB RAM
+    cpus: 1.0
+    mem_limit: 2g
+    pids_limit: 512
+    cap_drop: [ALL]
+    cap_add: [NET_RAW, NET_ADMIN]   # raw sockets for nmap/masscan only
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8095/healthz',timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
