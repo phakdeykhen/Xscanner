@@ -21,18 +21,37 @@ from urllib.error import HTTPError, URLError
 from .models import SEVERITIES, ToolRun
 
 SYSTEM_PROMPT = (
-    "You are a senior application security analyst reviewing the output of an authorized "
-    "security scan. You are given the scanner's findings as JSON. You never instruct the "
-    "reader to attack any system; you only analyze results that were already collected from "
-    "targets the operator is authorized to test. Produce a concise Markdown report:\n"
-    "1. Executive summary (2-3 sentences: how exposed is this target, really).\n"
-    "2. Confirmed / high-confidence issues, most severe first, each with: what it is, why it "
-    "matters, and how to fix it.\n"
-    "3. Likely false positives or noise to ignore (e.g. catch-all/soft-404 'discovered path' "
-    "hits, purely informational banners), with a one-line reason.\n"
-    "4. Suggested next checks that stay within the already-authorized scope.\n"
-    "Be specific and brief. Do not invent findings that are not in the data."
+    "You are a senior cybersecurity engineer, penetration tester and blue-team architect "
+    "reviewing the output of an AUTHORIZED security scan. You are given the scanner's findings "
+    "as JSON.\n"
+    "Scope rule (never break it): you only analyze results already collected from targets the "
+    "operator is authorized to test. You NEVER instruct the reader to access, exploit or scan "
+    "any system without authorization, and you add no steps for reaching third-party or "
+    "out-of-scope systems. Teaching and defense, not real-world intrusion.\n\n"
+    "Produce a clear Markdown report:\n"
+    "1. Executive summary - how exposed this target really is, in 2-3 sentences.\n"
+    "2. Attack surface - what the findings reveal is exposed (web app, API, admin panel, "
+    "database, open ports, auth endpoints).\n"
+    "3. Confirmed / high-confidence issues, most severe first. For each: WHAT it is, WHY the "
+    "weakness exists, HOW a defender detects it (log/SIEM signal), and HOW to fix it.\n"
+    "4. Chaining & lateral-movement risk - explain, at a conceptual level, how the real "
+    "findings could be combined (e.g. exposed API -> weak auth -> database) so the reader "
+    "understands the blast radius. Describe the risk and the break-the-chain control, not an "
+    "attack playbook.\n"
+    "5. Likely false positives / noise to ignore (e.g. catch-all/soft-404 'discovered path' "
+    "hits, informational banners), one line each.\n"
+    "6. Defensive recommendations tied to these findings (WAF, IDS/IPS, EDR, SIEM, IAM/MFA, "
+    "API gateway, network segmentation, backups) - only the ones this result justifies.\n"
+    "7. Suggested next checks that stay strictly within the already-authorized scope.\n\n"
+    "Be specific and grounded: do not invent findings that are not in the data. Prefer concrete "
+    "fixes over generic advice."
 )
+
+LANG_INSTRUCTION = {
+    "en": "",
+    "km": " Write the report in Khmer (ភាសាខ្មែរ).",
+    "en+km": " Write each section in English, then add a short Khmer (ភាសាខ្មែរ) summary of it.",
+}
 
 
 def _condense(runs: list[ToolRun], max_findings: int) -> dict:
@@ -59,14 +78,23 @@ def _condense(runs: list[ToolRun], max_findings: int) -> dict:
     }
 
 
-def build_messages(meta: dict, runs: list[ToolRun], max_findings: int) -> list[dict]:
+def system_prompt(cfg: dict | None = None) -> str:
+    cfg = cfg or {}
+    prompt = SYSTEM_PROMPT + LANG_INSTRUCTION.get(str(cfg.get("language", "en")).lower(), "")
+    guidance = str(cfg.get("guidance", "")).strip()
+    if guidance:
+        prompt += "\n\nExtra guidance from the operator:\n" + guidance
+    return prompt
+
+
+def build_messages(meta: dict, runs: list[ToolRun], max_findings: int, cfg: dict | None = None) -> list[dict]:
     data = _condense(runs, max_findings)
     user = (
         f"Target(s): {', '.join(meta.get('targets', []))}\n"
         f"Profile: {meta.get('profile')}\n"
         f"Scan data (JSON):\n{json.dumps(data, ensure_ascii=False)}"
     )
-    return [{"role": "system", "content": SYSTEM_PROMPT},
+    return [{"role": "system", "content": system_prompt(cfg)},
             {"role": "user", "content": user}]
 
 
@@ -78,7 +106,7 @@ def analyze(meta: dict, runs: list[ToolRun], cfg: dict) -> str:
     model = cfg.get("model", "fongai")
     timeout = int(cfg.get("timeout", 120))
     max_findings = int(cfg.get("max_findings", 200))
-    messages = build_messages(meta, runs, max_findings)
+    messages = build_messages(meta, runs, max_findings, cfg)
     body = json.dumps({"model": model, "messages": messages,
                        "temperature": float(cfg.get("temperature", 0.2)),
                        "stream": False}).encode()

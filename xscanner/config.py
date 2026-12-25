@@ -25,6 +25,8 @@ DEFAULTS: dict = {
         "base_url": "http://localhost:11434/v1",
         "model": "fongai",
         "api_key_env": "",      # name of an env var holding an API key, if the endpoint needs one
+        "language": "en",       # "en", "km" (Khmer), or "en+km" (English + Khmer summary)
+        "guidance": "",         # extra instructions appended to the analyst system prompt
         "max_findings": 200,
         "temperature": 0.2,
         "timeout": 120,

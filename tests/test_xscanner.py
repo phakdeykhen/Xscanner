@@ -351,6 +351,14 @@ class AiAnalysisTests(unittest.TestCase):
         out = analyze({"targets": ["http://x"]}, self._runs(), {"_opener": dead})
         self.assertIn("unavailable", out.lower())  # a note, not an exception
 
+    def test_language_and_guidance_shape_the_prompt(self):
+        from xscanner.ai import system_prompt
+        base = system_prompt({})
+        self.assertIn("authorization", base.lower())
+        km = system_prompt({"language": "en+km", "guidance": "Focus on Broken Access Control."})
+        self.assertIn("ភាសាខ្មែរ", km)                       # Khmer requested
+        self.assertIn("Broken Access Control", km)            # operator guidance appended
+
     def test_max_findings_truncates(self):
         from xscanner.ai import _condense
         runs = [ToolRun("ffuf", "http://x", ["ffuf"], "ok", findings=[

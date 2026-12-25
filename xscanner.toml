@@ -24,6 +24,7 @@ enabled = false
 base_url = "http://localhost:11434/v1"
 model = "fongai"
 api_key_env = ""   # name of an env var holding an API key, if the endpoint needs one
+language = "en+km"   # report language: "en", "km" (Khmer), or "en+km"
 
 [profiles]
 quick     = ["nmap", "nuclei", "ffuf"]
